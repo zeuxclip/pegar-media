@@ -1,0 +1,2080 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Pegar Media — Crea tu playlist por artistas</title>
+<meta name="description" content="Pegar Media: crea una playlist mezclando los temas más relevantes de tus artistas favoritos en Spotify, YouTube, Deezer o TIDAL." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+/* Si esta página se abrió como ventana emergente de una plataforma
+   (Spotify, Deezer o TIDAL) y trae el resultado de la autorización,
+   se lo pasa a la ventana principal y se cierra. */
+(function () {
+  var p = new URLSearchParams(location.search);
+  var h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+  var accessToken = h.get('access_token') || p.get('access_token');
+  var error = p.get('error') || p.get('error_reason') || h.get('error');
+  if ((p.get('code') || accessToken || error) && window.opener) {
+    try {
+      window.opener.postMessage(
+        { type: 'oauth-popup', code: p.get('code'), error: error, state: p.get('state'),
+          accessToken: accessToken, expires: h.get('expires') || p.get('expires') },
+        location.origin
+      );
+    } catch (e) { /* la ventana principal mostrará el aviso */ }
+    document.documentElement.innerHTML =
+      '<head><meta charset="utf-8"><title>Conectando…</title></head>' +
+      '<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0">' +
+      '<p>Conectando… puedes cerrar esta ventana.</p></body>';
+    setTimeout(function () { window.close(); }, 400);
+  }
+})();
+</script>
+<style>
+  :root{
+    --bg:#f4f6f1; --panel:#ffffff; --panel-2:#eef1ea; --ink:#14201a; --muted:#55645b;
+    --line:#d9e0d4; --danger:#b3261e; --danger-soft:#fbe9e7; --chip:#eef1ea;
+    --shadow:0 1px 2px rgba(20,32,26,.06),0 8px 24px rgba(20,32,26,.07);
+    color-scheme:light dark;
+  }
+  /* El acento cambia con la plataforma: verde Spotify / rojo YouTube /
+     morado Deezer / negro TIDAL. */
+  body[data-platform="spotify"]{--accent:#148a3c;--accent-text:#117033;--accent-ink:#ffffff;--accent-soft:#e2f3e6}
+  body[data-platform="youtube"]{--accent:#d90000;--accent-text:#c40000;--accent-ink:#ffffff;--accent-soft:#fde9e9}
+  body[data-platform="deezer"]{--accent:#8b2fe0;--accent-text:#7a1fd0;--accent-ink:#ffffff;--accent-soft:#f1e6ff}
+  body[data-platform="tidal"]{--accent:#111111;--accent-text:#111111;--accent-ink:#ffffff;--accent-soft:#e9e9e9}
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101512; --panel:#1a201c; --panel-2:#232b25; --ink:#eef4ee; --muted:#a7b5aa;
+      --line:#2e3830; --danger:#ff9d94; --danger-soft:#3a1d1a; --chip:#232b25;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.35);
+    }
+    body[data-platform="spotify"]{--accent:#1db954;--accent-text:#1ed760;--accent-ink:#0b140d;--accent-soft:#17301f}
+    body[data-platform="youtube"]{--accent:#e62117;--accent-text:#ff6b61;--accent-ink:#ffffff;--accent-soft:#3a1714}
+    body[data-platform="deezer"]{--accent:#a238ff;--accent-text:#c58aff;--accent-ink:#ffffff;--accent-soft:#2d1847}
+    body[data-platform="tidal"]{--accent:#ffffff;--accent-text:#ffffff;--accent-ink:#000000;--accent-soft:#2c2c2c}
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:16px;line-height:1.45;overflow-x:hidden;
+  }
+  /* Resplandores de marca que se cruzan al cambiar de plataforma. */
+  .glow{position:fixed;inset:0;pointer-events:none;z-index:0;transition:opacity .7s ease;opacity:0}
+  .glow-spotify{background:radial-gradient(720px 420px at 12% -6%,rgba(29,185,84,.22),transparent 65%)}
+  .glow-youtube{background:radial-gradient(720px 420px at 88% -6%,rgba(255,0,0,.18),transparent 65%)}
+  .glow-deezer{background:radial-gradient(720px 420px at 30% -6%,rgba(162,56,255,.20),transparent 65%)}
+  .glow-tidal{background:radial-gradient(720px 420px at 70% -6%,rgba(120,120,120,.22),transparent 65%)}
+  body[data-platform="spotify"] .glow-spotify{opacity:1}
+  body[data-platform="youtube"] .glow-youtube{opacity:1}
+  body[data-platform="deezer"] .glow-deezer{opacity:1}
+  body[data-platform="tidal"] .glow-tidal{opacity:1}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  .wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:20px 16px 56px}
+  header.top{display:flex;align-items:center;gap:18px;padding:10px 2px 18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:18px;flex:1 1 420px;min-width:0}
+  /* Donaciones: caja a un lado del encabezado, con su mensaje visible. */
+  .donate-box{
+    flex:0 1 300px;margin-left:auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .donate-msg{margin:0;font-weight:700;line-height:1.35}
+  .donate-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
+    background:#0070ba;border:1px solid #0070ba;color:#fff;font-weight:800;
+    padding:11px 16px;border-radius:999px;min-height:46px;
+    transition:filter .2s ease;
+  }
+  .donate-btn:hover{filter:brightness(1.12)}
+  .donate-btn svg{width:19px;height:19px;flex:0 0 auto}
+  dialog.donate-dialog{
+    border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);
+    padding:22px;max-width:min(92vw,560px);width:100%;box-shadow:var(--shadow);
+  }
+  dialog.donate-dialog::backdrop{background:rgba(10,16,12,.55)}
+  .donate-dialog h2{font-family:"Archivo Narrow","Archivo",sans-serif;font-size:1.45rem;margin:0 36px 6px 0}
+  .donate-dialog .donate-intro{color:var(--muted);margin:0 0 16px}
+  .donate-close{
+    position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;
+    border:0;background:var(--panel-2);color:var(--ink);font-size:1.1rem;line-height:1;
+  }
+  .donate-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .donate-option{border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}
+  .donate-option .d-badge{
+    width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+    font-weight:800;font-size:1.15rem;color:#fff;
+  }
+  .donate-option .d-badge.paypal{background:#0070ba}
+  .donate-option .d-badge.usdt{background:#26a17b}
+  .donate-option b{font-size:1.05rem}
+  .donate-option p{margin:0;color:var(--muted);font-size:.92rem;flex:1}
+  .donate-option .btn{width:100%}
+  .donate-option .btn.paypal-btn{background:#0070ba;border-color:#0070ba;color:#fff}
+  .donate-option .btn.paypal-btn:hover{filter:brightness(1.12)}
+  .donate-option .btn.usdt-btn{background:#26a17b;border-color:#26a17b;color:#fff}
+  .donate-option .btn.usdt-btn:hover{filter:brightness(1.1)}
+  .usdt-address{
+    display:block;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;
+    padding:9px 10px;font-size:.78rem;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;
+  }
+  .usdt-networks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .usdt-networks button{
+    border:1px solid var(--line);background:var(--panel-2);color:var(--ink);
+    border-radius:999px;padding:9px 12px;font-weight:800;min-height:42px;
+    transition:background .2s ease,color .2s ease,border-color .2s ease;
+  }
+  .usdt-networks button[aria-pressed="true"]{background:#26a17b;border-color:#26a17b;color:#fff}
+  @media (max-width:640px){
+    .donate-box{flex:1 1 100%;margin-left:0}
+    .donate-options{grid-template-columns:1fr}
+  }
+  .eq{display:flex;align-items:flex-end;gap:4px;height:52px;flex:0 0 auto;padding:6px 2px}
+  .eq span{width:7px;border-radius:4px;background:var(--accent);transition:background .5s ease;height:30%}
+  @media (prefers-reduced-motion:no-preference){
+    .eq span{animation:eq 1.1s ease-in-out infinite alternate}
+    .eq span:nth-child(2){animation-duration:.85s;animation-delay:.15s}
+    .eq span:nth-child(3){animation-duration:1.3s;animation-delay:.3s}
+    .eq span:nth-child(4){animation-duration:.95s;animation-delay:.45s}
+    .eq span:nth-child(5){animation-duration:1.2s;animation-delay:.6s}
+    @keyframes eq{from{height:18%}to{height:100%}}
+  }
+  h1{font-family:"Archivo Narrow","Archivo",sans-serif;font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.05;margin:0;letter-spacing:.01em}
+  .sub{color:var(--muted);margin:6px 0 0;max-width:58ch}
+
+  /* Selector de plataforma con los logos */
+  .platform-switch{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 18px}
+  @media (min-width:900px){.platform-switch{grid-template-columns:repeat(4,1fr)}}
+  .platform-btn{
+    display:flex;align-items:center;gap:14px;text-align:left;
+    background:var(--panel);border:2px solid var(--line);border-radius:16px;
+    padding:14px 16px;box-shadow:var(--shadow);min-height:76px;
+    transition:border-color .35s ease,background .35s ease,transform .2s ease;
+  }
+  .platform-btn:hover{transform:translateY(-1px)}
+  .platform-btn svg{width:46px;height:46px;flex:0 0 auto;filter:saturate(.35);opacity:.75;transition:filter .35s ease,opacity .35s ease,transform .35s ease}
+  .platform-btn .p-meta{min-width:0;flex:1}
+  .platform-btn .p-meta b{display:block;font-size:1.18rem;line-height:1.15;letter-spacing:-.01em}
+  .platform-btn .p-status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.86rem;margin-top:2px}
+  .platform-btn .p-status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+  .platform-btn .p-status.connected{color:var(--accent-text);font-weight:700}
+  .platform-btn .p-status.connected::before{background:var(--accent)}
+  .platform-btn .p-check{
+    flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+    background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:.9rem;
+    opacity:0;transform:scale(.5);transition:opacity .3s ease,transform .3s ease;
+  }
+  .platform-btn.active{border-color:var(--accent);background:var(--accent-soft)}
+  .platform-btn.active svg{filter:none;opacity:1;transform:scale(1.06)}
+  .platform-btn.active .p-check{opacity:1;transform:scale(1)}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+  @media (min-width:900px){.grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+  @media (prefers-reduced-motion:no-preference){
+    .grid.swap{animation:swap .38s ease}
+    @keyframes swap{from{opacity:.25;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .chip{animation:pop .25s ease}
+    @keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+    .track{animation:fadein .35s ease both}
+    @keyframes fadein{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px}
+  .card + .card{margin-top:16px}
+  .card h2{font-family:"Archivo Narrow","Archivo",sans-serif;font-size:1.3rem;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  .logo-inline{width:28px;height:28px;flex:0 0 auto}
+  .step{
+    flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+    background:var(--accent);color:var(--accent-ink);font-size:.95rem;font-weight:800;font-family:"Archivo",sans-serif;
+    transition:background .5s ease;
+  }
+  .hint{color:var(--muted);font-size:.92rem;margin:0 0 14px}
+  label.f{display:block;font-weight:600;font-size:.92rem;margin:14px 0 6px}
+  label.f:first-of-type{margin-top:0}
+  input[type="text"],input[type="search"]{
+    width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+  }
+  input[type="text"]:focus,input[type="search"]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    border:1px solid var(--line);background:var(--panel-2);color:var(--ink);
+    padding:10px 18px;border-radius:999px;font-weight:700;text-decoration:none;min-height:44px;
+    transition:border-color .25s ease,background .4s ease,filter .2s ease;
+  }
+  .btn svg{width:22px;height:22px;flex:0 0 auto}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.big{width:100%;font-size:1.05rem;padding:14px 18px}
+  .btn.big svg{width:26px;height:26px}
+  .btn[disabled]{opacity:.55;cursor:not-allowed}
+  .btn.small{min-height:36px;padding:6px 14px;font-size:.9rem}
+  .btn.ghost{background:transparent}
+  details.setup{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  details.setup summary{cursor:pointer;font-weight:700;padding:6px 0}
+  details.setup ol{margin:8px 0;padding-left:22px;color:var(--muted);font-size:.94rem}
+  details.setup li{margin:6px 0}
+  details.setup a{color:var(--accent-text);font-weight:600}
+  .uri-box{display:flex;gap:8px;align-items:stretch;margin:8px 0}
+  .uri-box code{
+    flex:1;min-width:0;overflow-wrap:anywhere;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:8px;padding:9px 10px;font-size:.82rem;
+  }
+  .who{display:flex;align-items:center;gap:12px}
+  .who img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+  .who .avatar-fallback{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-weight:800;color:var(--accent-text)}
+  .who b{display:block}
+  .who span{color:var(--muted);font-size:.88rem}
+  .searchbox{position:relative}
+  .results{
+    position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);
+    overflow:hidden;max-height:340px;overflow-y:auto;
+  }
+  .results button{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:transparent;
+    padding:10px 12px;min-height:68px;
+  }
+  .results button:hover,.results button:focus{background:var(--panel-2)}
+  /* Portada del artista: siempre en círculo. */
+  .results img,.results .ph{
+    width:48px;height:48px;aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:center;
+    flex:0 0 auto;background:var(--panel-2);border:2px solid var(--line);
+  }
+  .results .meta{min-width:0}
+  .results .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .results .meta span{color:var(--muted);font-size:.85rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .results .empty{padding:14px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{
+    display:inline-flex;align-items:center;gap:8px;background:var(--chip);border:1px solid var(--line);
+    border-radius:999px;padding:4px 6px 4px 4px;font-weight:600;
+  }
+  .chip img,.chip .ph{
+    width:32px;height:32px;aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:center;
+    flex:0 0 auto;background:var(--panel);border:2px solid var(--line);
+  }
+  .chip button{
+    width:36px;height:36px;border-radius:50%;border:0;background:transparent;font-size:1.05rem;line-height:1;color:var(--muted);
+  }
+  .chip button:hover{color:var(--danger)}
+  .quick{margin-top:12px;color:var(--muted);font-size:.9rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .quick button{
+    border:1px dashed var(--line);background:transparent;border-radius:999px;padding:7px 14px;font-weight:600;min-height:36px;
+  }
+  .quick button:hover{border-color:var(--accent);color:var(--accent-text)}
+  .slider-row{display:flex;align-items:center;gap:14px}
+  input[type="range"]{flex:1;accent-color:var(--accent);height:36px}
+  .count{
+    min-width:76px;text-align:center;background:var(--accent-soft);color:var(--ink);
+    border-radius:10px;padding:8px 6px;font-weight:800;transition:background .5s ease;
+  }
+  .count small{display:block;font-weight:600;color:var(--muted);font-size:.72rem}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .seg button{border:0;background:transparent;padding:9px 18px;font-weight:700;min-height:40px;transition:background .4s ease}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+  .preview-group{margin-top:16px}
+  .preview-group h3{font-size:1rem;margin:0 0 8px;display:flex;align-items:center;gap:10px}
+  .preview-group h3 img,.preview-group h3 .ph{
+    width:40px;height:40px;aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:center;
+    flex:0 0 auto;background:var(--panel-2);border:2px solid var(--line);
+  }
+  .track{display:flex;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+  .track img,.track .ph{width:44px;height:44px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:var(--panel-2)}
+  body[data-platform="youtube"] .track img,body[data-platform="youtube"] .track .ph{width:62px;height:36px;border-radius:6px}
+  .track .meta{min-width:0;flex:1}
+  .track .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .track .meta span{color:var(--muted);font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .track time{color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums}
+  .track .rm{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--muted);font-size:1.05rem;flex:0 0 auto}
+  .track .rm:hover{color:var(--danger)}
+  .explicit{
+    display:inline-block;background:var(--muted);color:var(--panel);border-radius:3px;
+    font-size:.66rem;font-weight:800;padding:0 4px;vertical-align:2px;margin-left:5px;
+  }
+  .pl{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+  .pl:first-of-type{border-top:0}
+  .pl img,.pl .ph{width:50px;height:50px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:var(--panel-2)}
+  body[data-platform="youtube"] .pl img,body[data-platform="youtube"] .pl .ph{width:66px;height:40px}
+  .pl .meta{min-width:0;flex:1}
+  .pl .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pl .meta span{color:var(--muted);font-size:.86rem}
+  .pl a{color:var(--accent-text);font-weight:700;text-decoration:none;padding:10px 6px;white-space:nowrap}
+  .pl a:hover{text-decoration:underline}
+  .pl{flex-wrap:wrap}
+  .pl .meta{flex:1 1 130px}
+  .pl-actions{display:flex;align-items:center;gap:4px;margin-left:auto;flex:0 0 auto}
+  .empty-state{color:var(--muted);padding:10px 0 4px}
+  .success{
+    background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:16px;margin-top:16px;
+  }
+  .success b{font-size:1.05rem}
+  .success p{margin:6px 0 12px;color:var(--muted)}
+  .success .link-label{display:block;font-weight:700;font-size:.92rem;margin:0 0 6px}
+  .playlist-link{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+  .playlist-link input{
+    flex:1 1 220px;min-width:0;padding:10px 12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--panel);font-size:.9rem;
+  }
+  .playlist-link input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .success .link-note{margin:-4px 0 12px;font-size:.88rem}
+  .toast{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(16px);
+    background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;box-shadow:var(--shadow);
+    max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;
+    font-weight:600;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.error{background:var(--danger);color:#fff}
+  .hidden{display:none !important}
+  .spin{
+    width:18px;height:18px;border-radius:50%;flex:0 0 auto;
+    border:3px solid currentColor;border-top-color:transparent;display:inline-block;
+  }
+  @media (prefers-reduced-motion:no-preference){.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}}
+  footer{color:var(--muted);font-size:.88rem;text-align:center;margin-top:28px}
+  @media (max-width:560px){
+    .wrap{padding:14px 12px 48px}
+    .card{padding:16px}
+    header.top{gap:13px}
+    .platform-btn{padding:12px;gap:10px;min-height:68px}
+    .platform-btn svg{width:38px;height:38px}
+    .platform-btn .p-meta b{font-size:1.02rem}
+    .platform-btn .p-check{display:none}
+  }
+</style>
+</head>
+<body data-platform="spotify">
+
+<!-- Logos de las plataformas -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo-spotify" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="23" fill="#1DB954"/>
+    <path d="M13.5 18.6c7-2.1 14.6-1.7 21 .9" fill="none" stroke="#000" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M15 24.1c6-1.8 12.4-1.4 17.8.8" fill="none" stroke="#000" stroke-width="3.1" stroke-linecap="round"/>
+    <path d="M16.5 29.3c5-1.4 10.2-1.1 14.7.7" fill="none" stroke="#000" stroke-width="2.7" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="logo-youtube" viewBox="0 0 48 48">
+    <rect x="2" y="11" width="44" height="26" rx="7" fill="#FF0000"/>
+    <path d="M20.5 18v12l10.5-6z" fill="#fff"/>
+  </symbol>
+  <symbol id="logo-deezer" viewBox="0 0 48 48">
+    <rect x="3" y="30" width="7" height="12" rx="1.5" fill="#ef5466"/>
+    <rect x="12" y="22" width="7" height="20" rx="1.5" fill="#ff8a3d"/>
+    <rect x="21" y="14" width="7" height="28" rx="1.5" fill="#ffc94d"/>
+    <rect x="30" y="20" width="7" height="22" rx="1.5" fill="#3ecf8e"/>
+    <rect x="39" y="8" width="7" height="34" rx="1.5" fill="#a238ff"/>
+  </symbol>
+  <symbol id="logo-tidal" viewBox="0 0 48 48">
+    <path d="M24 4l7 7-7 7-7-7z" fill="currentColor"/>
+    <path d="M10 18l7 7-7 7-7-7z" fill="currentColor"/>
+    <path d="M38 18l7 7-7 7-7-7z" fill="currentColor"/>
+    <path d="M24 32l7 7-7 7-7-7z" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<div class="glow glow-spotify" aria-hidden="true"></div>
+<div class="glow glow-youtube" aria-hidden="true"></div>
+<div class="glow glow-deezer" aria-hidden="true"></div>
+<div class="glow glow-tidal" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <div>
+        <h1>Pegar Media</h1>
+        <p class="sub">Crea tu playlist por artistas: elige Spotify, YouTube, Deezer o TIDAL, mezcla varios artistas y arma una sola playlist con los temas más relevantes de cada uno.</p>
+      </div>
+    </div>
+    <aside class="donate-box" aria-label="Donaciones">
+      <p class="donate-msg">Ayúdanos a mejorar y agregar otras opciones con tu donación</p>
+      <button type="button" class="donate-btn" id="btn-donate" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        Donar con PayPal o USDT
+      </button>
+    </aside>
+  </header>
+
+  <!-- Selector de plataforma -->
+  <div class="platform-switch" role="tablist" aria-label="Plataforma">
+    <button type="button" class="platform-btn active" id="tab-spotify" role="tab" aria-selected="true" data-platform="spotify">
+      <svg aria-hidden="true"><use href="#logo-spotify"/></svg>
+      <span class="p-meta"><b>Spotify</b><span class="p-status" id="status-spotify">Sin conectar</span></span>
+      <span class="p-check" aria-hidden="true">✓</span>
+    </button>
+    <button type="button" class="platform-btn" id="tab-youtube" role="tab" aria-selected="false" data-platform="youtube">
+      <svg aria-hidden="true"><use href="#logo-youtube"/></svg>
+      <span class="p-meta"><b>YouTube</b><span class="p-status" id="status-youtube">Sin conectar</span></span>
+      <span class="p-check" aria-hidden="true">✓</span>
+    </button>
+    <button type="button" class="platform-btn" id="tab-deezer" role="tab" aria-selected="false" data-platform="deezer">
+      <svg aria-hidden="true"><use href="#logo-deezer"/></svg>
+      <span class="p-meta"><b>Deezer</b><span class="p-status" id="status-deezer">Sin conectar</span></span>
+      <span class="p-check" aria-hidden="true">✓</span>
+    </button>
+    <button type="button" class="platform-btn" id="tab-tidal" role="tab" aria-selected="false" data-platform="tidal">
+      <svg aria-hidden="true"><use href="#logo-tidal"/></svg>
+      <span class="p-meta"><b>TIDAL</b><span class="p-status" id="status-tidal">Sin conectar</span></span>
+      <span class="p-check" aria-hidden="true">✓</span>
+    </button>
+  </div>
+
+  <div class="grid" id="main-grid">
+    <div>
+      <!-- Paso 1: conexión -->
+      <section class="card" aria-labelledby="h-conectar">
+        <h2 id="h-conectar"><span class="step">1</span>
+          <svg class="logo-inline" aria-hidden="true"><use id="step1-logo" href="#logo-spotify"/></svg>
+          <span id="step1-title">Conecta tu Spotify</span>
+        </h2>
+
+        <!-- Conexión Spotify: un solo clic -->
+        <div id="connect-spotify">
+          <p class="hint">Un solo clic y se abre la página oficial de Spotify para que inicies sesión con tu cuenta. Aquí nunca escribes tu contraseña.</p>
+          <div class="row">
+            <button class="btn primary" id="btn-connect-spotify" type="button">
+              <svg aria-hidden="true"><use href="#logo-spotify"/></svg> Conectar con Spotify
+            </button>
+          </div>
+        </div>
+
+        <!-- Conexión YouTube: un solo clic -->
+        <div id="connect-youtube" class="hidden">
+          <p class="hint">Un solo clic y se abre la página oficial de Google para que inicies sesión con tu cuenta. Aquí nunca escribes tu contraseña. La playlist quedará en tu YouTube y también la verás en YouTube Music.</p>
+          <div class="row">
+            <button class="btn primary" id="btn-connect-youtube" type="button">
+              <svg aria-hidden="true"><use href="#logo-youtube"/></svg> Conectar con YouTube
+            </button>
+          </div>
+        </div>
+
+        <!-- Conexión Deezer: un solo clic -->
+        <div id="connect-deezer" class="hidden">
+          <p class="hint">Un solo clic y se abre la página oficial de Deezer para que inicies sesión con tu cuenta. Aquí nunca escribes tu contraseña.</p>
+          <div class="row">
+            <button class="btn primary" id="btn-connect-deezer" type="button">
+              <svg aria-hidden="true"><use href="#logo-deezer"/></svg> Conectar con Deezer
+            </button>
+          </div>
+        </div>
+
+        <!-- Conexión TIDAL: un solo clic -->
+        <div id="connect-tidal" class="hidden">
+          <p class="hint">Un solo clic y se abre la página oficial de TIDAL para que inicies sesión con tu cuenta. Aquí nunca escribes tu contraseña.</p>
+          <div class="row">
+            <button class="btn primary" id="btn-connect-tidal" type="button">
+              <svg aria-hidden="true"><use href="#logo-tidal"/></svg> Conectar con TIDAL
+            </button>
+          </div>
+        </div>
+
+        <!-- Cuenta conectada (todas las plataformas) -->
+        <div id="who-box" class="hidden">
+          <div class="who">
+            <img id="who-img" alt="" class="hidden" />
+            <div class="avatar-fallback" id="who-fallback" aria-hidden="true">♪</div>
+            <div style="flex:1;min-width:0">
+              <b id="who-name">Conectado</b>
+              <span id="who-sub"></span>
+            </div>
+            <button class="btn small ghost" id="btn-disconnect" type="button">Desconectar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Paso 2: artistas -->
+      <section class="card" aria-labelledby="h-artistas">
+        <h2 id="h-artistas"><span class="step">2</span> Elige los artistas</h2>
+        <p class="hint" id="artists-hint">Busca y añade todos los que quieras mezclar en la playlist.</p>
+        <div class="searchbox">
+          <input type="search" id="artist-search" autocomplete="off" placeholder="Buscar artista en Spotify… ej. Omega" aria-label="Buscar artista" />
+          <div class="results hidden" id="artist-results" role="listbox" aria-label="Resultados de artistas"></div>
+        </div>
+        <div class="quick" id="quick-add">
+          <span>Prueba con:</span>
+          <button type="button" data-artist="Omega">Omega</button>
+          <button type="button" data-artist="Arcangel">Arcángel</button>
+          <button type="button" data-artist="Bad Bunny">Bad Bunny</button>
+          <button type="button" data-artist="Karol G">Karol G</button>
+        </div>
+        <div class="chips" id="artist-chips" aria-live="polite"></div>
+        <p class="empty-state" id="no-artists">Todavía no has añadido ningún artista.</p>
+      </section>
+
+      <!-- Paso 3: ajustes y creación -->
+      <section class="card" aria-labelledby="h-crear">
+        <h2 id="h-crear"><span class="step">3</span> Ajusta y crea</h2>
+        <label class="f" for="per-artist">Temas más relevantes por artista</label>
+        <div class="slider-row">
+          <input type="range" id="per-artist" min="1" max="10" step="1" value="5" />
+          <div class="count"><span id="per-artist-val">5</span><small>por artista</small></div>
+        </div>
+        <label class="f" for="playlist-name">Nombre de la playlist</label>
+        <input type="text" id="playlist-name" placeholder="Mix: …" />
+        <label class="f">Visibilidad</label>
+        <div class="seg" role="group" aria-label="Visibilidad de la playlist">
+          <button type="button" id="vis-public" aria-pressed="true">Pública</button>
+          <button type="button" id="vis-private" aria-pressed="false">Privada</button>
+        </div>
+        <div class="row" style="margin-top:18px">
+          <button class="btn" id="btn-preview" type="button">Ver los temas</button>
+        </div>
+        <div id="preview"></div>
+        <div style="margin-top:18px">
+          <button class="btn primary big" id="btn-create" type="button">
+            <svg aria-hidden="true"><use id="create-logo" href="#logo-spotify"/></svg>
+            <span id="create-label">Crear playlist en Spotify</span>
+          </button>
+        </div>
+        <div id="created"></div>
+      </section>
+    </div>
+
+    <!-- Mis playlists -->
+    <aside>
+      <section class="card" aria-labelledby="h-mias">
+        <h2 id="h-mias">
+          <svg class="logo-inline" aria-hidden="true"><use id="aside-logo" href="#logo-spotify"/></svg>
+          Mis playlists
+        </h2>
+        <p class="hint" id="aside-hint">Las playlists de tu cuenta de Spotify, para abrirlas y gestionarlas allí.</p>
+        <div id="my-playlists"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn small hidden" id="btn-refresh" type="button">Actualizar lista</button>
+          <a class="btn small ghost" id="open-platform" href="https://open.spotify.com" target="_blank" rel="noopener">Abrir Spotify</a>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer>Pegar Media · Un solo portal para Spotify, YouTube, Deezer y TIDAL, desde el navegador de tu PC, tablet o teléfono, con tus propias cuentas.</footer>
+</div>
+
+<!-- Ventana de donaciones: PayPal o USDT -->
+<dialog class="donate-dialog" id="donate-dialog" aria-labelledby="donate-title">
+  <button type="button" class="donate-close" id="donate-close" aria-label="Cerrar">×</button>
+  <h2 id="donate-title">Apoya a Pegar Media</h2>
+  <p class="donate-intro">Elige cómo quieres donar. Tu aporte ayuda a que Pegar Media siga creciendo.</p>
+  <div class="donate-options">
+    <div class="donate-option">
+      <span class="d-badge paypal" aria-hidden="true">P</span>
+      <b>PayPal</b>
+      <p>Dona con tu cuenta de PayPal o con tarjeta, en la página oficial de PayPal.</p>
+      <a class="btn paypal-btn" href="https://www.paypal.com/donate/?business=omarlaydekel%40outlook.com&amp;item_name=Donaci%C3%B3n+a+Pegar+Media&amp;currency_code=USD" target="_blank" rel="noopener">Donar con PayPal</a>
+    </div>
+    <div class="donate-option">
+      <span class="d-badge usdt" aria-hidden="true">₮</span>
+      <b>USDT</b>
+      <p id="usdt-note">Elige la red y envía USDT solo por esa red. Red BEP20 (BNB Smart Chain):</p>
+      <div class="usdt-networks" role="group" aria-label="Red para donar USDT">
+        <button type="button" data-usdt-network="bep20" aria-pressed="true">BEP20</button>
+        <button type="button" data-usdt-network="trc20" aria-pressed="false">TRC20</button>
+      </div>
+      <code class="usdt-address" id="usdt-address">0x5dc8f1b84afefa715425bf77119d065dd7eb765f</code>
+      <button type="button" class="btn usdt-btn" id="btn-copy-usdt">Copiar dirección BEP20</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* Credenciales de la aplicación, integradas en la página.
+     El usuario nunca las ve ni las introduce: solo pulsa «Conectar»
+     e inicia sesión con su cuenta. */
+  var SPOTIFY_CLIENT_ID = '';
+  var YOUTUBE_CLIENT_ID = '';
+  var DEEZER_APP_ID = '';
+  var TIDAL_CLIENT_ID = '';
+
+  var REDIRECT_URI = location.origin + location.pathname;
+  var SPOTIFY_SCOPES = 'playlist-modify-public playlist-modify-private playlist-read-private user-read-private';
+  var YOUTUBE_SCOPE = 'https://www.googleapis.com/auth/youtube';
+  var DEEZER_PERMS = 'basic_access,manage_library';
+  var TIDAL_SCOPES = 'user.read search.read playlists.read playlists.write';
+
+  var PLATFORMS = {
+    spotify: { name: 'Spotify', logo: '#logo-spotify', openUrl: 'https://open.spotify.com' },
+    youtube: { name: 'YouTube', logo: '#logo-youtube', openUrl: 'https://www.youtube.com' },
+    deezer: { name: 'Deezer', logo: '#logo-deezer', openUrl: 'https://www.deezer.com' },
+    tidal: { name: 'TIDAL', logo: '#logo-tidal', openUrl: 'https://tidal.com' }
+  };
+  var PLATFORM_KEYS = ['spotify', 'youtube', 'deezer', 'tidal'];
+
+  function freshPlatform() {
+    return {
+      clientId: '', token: null, refreshToken: null, tokenExpiresAt: 0,
+      me: null, artists: [], preview: null, playlists: null
+    };
+  }
+  var P = { spotify: freshPlatform(), youtube: freshPlatform(),
+            deezer: freshPlatform(), tidal: freshPlatform() };
+  P.spotify.clientId = SPOTIFY_CLIENT_ID;
+  P.youtube.clientId = YOUTUBE_CLIENT_ID;
+  P.deezer.clientId = DEEZER_APP_ID;
+  P.tidal.clientId = TIDAL_CLIENT_ID;
+  var state = { platform: 'spotify', isPublic: true, nameEdited: false, busy: false };
+  function cur() { return P[state.platform]; }
+  function curName() { return PLATFORMS[state.platform].name; }
+
+  function $(id) { return document.getElementById(id); }
+  var els = {
+    grid: $('main-grid'), step1Title: $('step1-title'),
+    connectSpotify: $('connect-spotify'), connectYoutube: $('connect-youtube'),
+    connectDeezer: $('connect-deezer'), connectTidal: $('connect-tidal'),
+    whoBox: $('who-box'), whoImg: $('who-img'), whoFallback: $('who-fallback'),
+    whoName: $('who-name'), whoSub: $('who-sub'),
+    search: $('artist-search'), results: $('artist-results'), chips: $('artist-chips'),
+    noArtists: $('no-artists'), artistsHint: $('artists-hint'),
+    perArtist: $('per-artist'), perArtistVal: $('per-artist-val'),
+    name: $('playlist-name'), preview: $('preview'), created: $('created'),
+    myPlaylists: $('my-playlists'), asideHint: $('aside-hint'), openPlatform: $('open-platform'),
+    toast: $('toast'),
+    btnConnectSpotify: $('btn-connect-spotify'), btnConnectYoutube: $('btn-connect-youtube'),
+    btnConnectDeezer: $('btn-connect-deezer'), btnConnectTidal: $('btn-connect-tidal'),
+    btnPreview: $('btn-preview'), btnCreate: $('btn-create'), btnRefresh: $('btn-refresh')
+  };
+
+  var toastTimer = null;
+  function toast(msg, isError) {
+    els.toast.textContent = msg;
+    els.toast.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.className = 'toast'; }, 4200);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function decodeEntities(s) {
+    var ta = document.createElement('textarea');
+    ta.innerHTML = s || '';
+    return ta.value;
+  }
+  function fmtDuration(ms) {
+    if (!ms) return '';
+    var s = Math.round(ms / 1000);
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+  function fmtCount(n, noun) {
+    if (n == null || isNaN(n)) return '';
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' M ' + noun;
+    if (n >= 1e3) return Math.round(n / 1e3) + ' mil ' + noun;
+    return n + ' ' + noun;
+  }
+  function imgHtml(url) {
+    return url ? '<img src="' + esc(url) + '" alt="" loading="lazy" />'
+               : '<span class="ph" aria-hidden="true"></span>';
+  }
+  function setBusy(btn, busy, label) {
+    state.busy = busy;
+    if (busy) {
+      btn.dataset.label = btn.innerHTML;
+      btn.innerHTML = '<span class="spin" aria-hidden="true"></span> ' + esc(label || 'Un momento…');
+      btn.disabled = true;
+    } else {
+      if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------- Cambio de plataforma ---------- */
+  function updateStatusDots() {
+    PLATFORM_KEYS.forEach(function (key) {
+      var el = $('status-' + key);
+      var connected = !!P[key].token;
+      el.textContent = connected
+        ? ('Conectado' + (P[key].me && P[key].me.name ? ' · ' + P[key].me.name : ''))
+        : 'Sin conectar';
+      el.classList.toggle('connected', connected);
+    });
+  }
+
+  function renderWho() {
+    var p = cur();
+    var connected = !!p.token;
+    els.whoBox.classList.toggle('hidden', !connected);
+    PLATFORM_KEYS.forEach(function (key) {
+      var box = $('connect-' + key);
+      if (box) box.classList.toggle('hidden', connected || state.platform !== key);
+    });
+    if (connected && p.me) {
+      els.whoName.textContent = p.me.name || ('Tu cuenta de ' + curName());
+      els.whoSub.textContent = p.me.sub || '';
+      if (p.me.img) {
+        els.whoImg.src = p.me.img;
+        els.whoImg.classList.remove('hidden');
+        els.whoFallback.classList.add('hidden');
+      } else {
+        els.whoImg.classList.add('hidden');
+        els.whoFallback.classList.remove('hidden');
+      }
+    }
+    els.btnRefresh.classList.toggle('hidden', !connected);
+  }
+
+  function switchPlatform(key) {
+    if (key === state.platform) return;
+    if (state.busy) { toast('Espera a que termine lo que está en curso.'); return; }
+    state.platform = key;
+    document.body.dataset.platform = key;
+    PLATFORM_KEYS.forEach(function (k) {
+      var tab = $('tab-' + k);
+      tab.classList.toggle('active', k === key);
+      tab.setAttribute('aria-selected', String(k === key));
+    });
+    var meta = PLATFORMS[key];
+    els.step1Title.textContent = 'Conecta tu ' + meta.name;
+    $('step1-logo').setAttribute('href', meta.logo);
+    $('aside-logo').setAttribute('href', meta.logo);
+    $('create-logo').setAttribute('href', meta.logo);
+    $('create-label').textContent = 'Crear playlist en ' + meta.name;
+    els.search.placeholder = 'Buscar artista en ' + meta.name + '… ej. Omega';
+    els.search.value = '';
+    els.results.classList.add('hidden');
+    els.artistsHint.textContent = key === 'youtube'
+      ? 'Busca el canal del artista y añade todos los que quieras mezclar.'
+      : 'Busca y añade todos los que quieras mezclar en la playlist.';
+    els.asideHint.textContent = 'Las playlists de tu cuenta de ' + meta.name +
+      ', para abrirlas y gestionarlas allí.';
+    els.openPlatform.href = meta.openUrl;
+    els.openPlatform.textContent = 'Abrir ' + meta.name;
+    els.created.innerHTML = '';
+    renderWho();
+    renderChips();
+    renderPreview();
+    renderPlaylists();
+    if (cur().token && !cur().playlists) loadMyPlaylists();
+    els.grid.classList.remove('swap');
+    void els.grid.offsetWidth;
+    els.grid.classList.add('swap');
+  }
+
+  document.querySelector('.platform-switch').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-platform]');
+    if (btn) switchPlatform(btn.dataset.platform);
+  });
+
+  function requireConnection() {
+    if (cur().token) return true;
+    toast('Primero conecta tu ' + curName() + ' en el paso 1.', true);
+    var connectBtn = { spotify: els.btnConnectSpotify, youtube: els.btnConnectYoutube,
+      deezer: els.btnConnectDeezer, tidal: els.btnConnectTidal }[state.platform];
+    if (connectBtn) connectBtn.focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return false;
+  }
+
+  $('btn-disconnect').addEventListener('click', function () {
+    var p = cur();
+    var name = curName();
+    p.token = null; p.refreshToken = null; p.me = null; p.preview = null; p.playlists = null;
+    renderWho();
+    renderPreview();
+    renderPlaylists();
+    updateStatusDots();
+    toast('Desconectado de ' + name + '. Tu cuenta no se tocó.');
+  });
+
+  /* ================================================================
+     SPOTIFY — PKCE con ventana emergente
+     ================================================================ */
+  function randomString(len) {
+    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+    var arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    var out = '';
+    for (var i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+    return out;
+  }
+  function sha256Base64Url(text) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+      var bytes = new Uint8Array(buf), bin = '';
+      bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    });
+  }
+
+  var pendingAuth = null;
+
+  function connectSpotify() {
+    var clientId = P.spotify.clientId;
+    if (!clientId) {
+      toast('La conexión con Spotify aún no está activada en esta página.', true);
+      return;
+    }
+    var verifier = randomString(64);
+    var authState = randomString(24);
+    sha256Base64Url(verifier).then(function (challenge) {
+      var url = 'https://accounts.spotify.com/authorize' +
+        '?client_id=' + encodeURIComponent(clientId) +
+        '&response_type=code' +
+        '&redirect_uri=' + encodeURIComponent(REDIRECT_URI) +
+        '&scope=' + encodeURIComponent(SPOTIFY_SCOPES) +
+        '&code_challenge_method=S256' +
+        '&code_challenge=' + encodeURIComponent(challenge) +
+        '&state=' + encodeURIComponent(authState);
+      var popup = window.open(url, 'spotify-auth', 'width=520,height=720');
+      if (!popup) {
+        toast('Tu navegador bloqueó la ventana de Spotify. Permite las ventanas emergentes para esta página e inténtalo otra vez.', true);
+        return;
+      }
+      setBusy(els.btnConnectSpotify, true, 'Esperando a Spotify…');
+      pendingAuth = { platform: 'spotify', verifier: verifier, state: authState,
+        popup: popup, btn: els.btnConnectSpotify };
+      pendingAuth.timer = setInterval(function () {
+        if (popup.closed && pendingAuth) {
+          clearInterval(pendingAuth.timer);
+          pendingAuth = null;
+          setBusy(els.btnConnectSpotify, false);
+          toast('La ventana de Spotify se cerró sin completar la conexión.', true);
+        }
+      }, 600);
+    }).catch(function () {
+      toast('No se pudo preparar la conexión. Prueba en un navegador actualizado.', true);
+    });
+  }
+
+  /* Abre la ventana oficial de autorización de una plataforma y espera
+     su respuesta (la recoge el listener de mensajes de abajo). */
+  function openAuthPopup(platform, url, btn) {
+    var name = PLATFORMS[platform].name;
+    var popup = window.open(url, platform + '-auth', 'width=520,height=720');
+    if (!popup) {
+      toast('Tu navegador bloqueó la ventana de ' + name +
+        '. Permite las ventanas emergentes para esta página e inténtalo otra vez.', true);
+      return null;
+    }
+    setBusy(btn, true, 'Esperando a ' + name + '…');
+    pendingAuth = { platform: platform, popup: popup, btn: btn };
+    pendingAuth.timer = setInterval(function () {
+      if (popup.closed && pendingAuth && pendingAuth.popup === popup) {
+        clearInterval(pendingAuth.timer);
+        pendingAuth = null;
+        setBusy(btn, false);
+        toast('La ventana de ' + name + ' se cerró sin completar la conexión.', true);
+      }
+    }, 600);
+    return popup;
+  }
+
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin || !pendingAuth) return;
+    var data = ev.data || {};
+    if (data.type !== 'oauth-popup') return;
+    clearInterval(pendingAuth.timer);
+    var pending = pendingAuth;
+    pendingAuth = null;
+    try { pending.popup.close(); } catch (e) {}
+    var name = PLATFORMS[pending.platform].name;
+    if (pending.platform === 'deezer') {
+      if (data.error || !data.accessToken) {
+        setBusy(pending.btn, false);
+        toast('Deezer no autorizó la conexión. Inténtalo de nuevo.', true);
+        return;
+      }
+      finishDeezerConnect(data.accessToken, data.expires);
+      return;
+    }
+    if (data.error || !data.code) {
+      setBusy(pending.btn, false);
+      toast(name + ' no autorizó la conexión. Inténtalo de nuevo.', true);
+      return;
+    }
+    if (pending.state && data.state !== pending.state) {
+      setBusy(pending.btn, false);
+      toast('La respuesta de ' + name + ' no coincidió con la solicitud. Inténtalo de nuevo.', true);
+      return;
+    }
+    if (pending.platform === 'tidal') exchangeTidalCode(data.code, pending.verifier);
+    else exchangeSpotifyCode(data.code, pending.verifier);
+  });
+
+  function spotifyTokenRequest(body) {
+    return fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body
+    }).then(function (r) {
+      return r.json().then(function (json) {
+        if (!r.ok) throw new Error(json.error_description || json.error || 'Error de Spotify');
+        return json;
+      });
+    });
+  }
+
+  function saveSpotifyTokens(json) {
+    P.spotify.token = json.access_token;
+    if (json.refresh_token) P.spotify.refreshToken = json.refresh_token;
+    P.spotify.tokenExpiresAt = Date.now() + (json.expires_in || 3600) * 1000;
+  }
+
+  function exchangeSpotifyCode(code, verifier) {
+    var body = new URLSearchParams({
+      grant_type: 'authorization_code', code: code,
+      redirect_uri: REDIRECT_URI, client_id: P.spotify.clientId, code_verifier: verifier
+    });
+    spotifyTokenRequest(body).then(function (json) {
+      saveSpotifyTokens(json);
+      return loadSpotifyMe();
+    }).then(function () {
+      setBusy(els.btnConnectSpotify, false);
+      afterConnect('spotify');
+    }).catch(function (err) {
+      setBusy(els.btnConnectSpotify, false);
+      toast('No se pudo conectar: ' + err.message + '. Inténtalo de nuevo.', true);
+    });
+  }
+
+  function refreshSpotifyTokenIfNeeded() {
+    var sp = P.spotify;
+    if (sp.token && Date.now() < sp.tokenExpiresAt - 30000) return Promise.resolve();
+    if (!sp.refreshToken) return Promise.reject(new Error('sin sesión'));
+    var body = new URLSearchParams({
+      grant_type: 'refresh_token', refresh_token: sp.refreshToken, client_id: sp.clientId
+    });
+    return spotifyTokenRequest(body).then(saveSpotifyTokens);
+  }
+
+  function spotifyApi(path, options) {
+    options = options || {};
+    return refreshSpotifyTokenIfNeeded().then(function () {
+      return fetch('https://api.spotify.com/v1' + path, {
+        method: options.method || 'GET',
+        headers: { 'Authorization': 'Bearer ' + P.spotify.token, 'Content-Type': 'application/json' },
+        body: options.body ? JSON.stringify(options.body) : undefined
+      });
+    }).then(function (r) {
+      if (r.status === 204) return {};
+      return r.json().catch(function () { return {}; }).then(function (json) {
+        if (!r.ok) {
+          var err = new Error((json.error && json.error.message) || ('Spotify respondió ' + r.status));
+          err.status = r.status;
+          throw err;
+        }
+        return json;
+      });
+    });
+  }
+
+  function loadSpotifyMe() {
+    return spotifyApi('/me').then(function (me) {
+      P.spotify.me = {
+        name: me.display_name || 'Tu cuenta de Spotify',
+        sub: 'Conectado' + (me.country ? ' · ' + me.country : ''),
+        img: me.images && me.images[0] ? me.images[0].url : null,
+        country: me.country || null
+      };
+    });
+  }
+
+  /* ================================================================
+     YOUTUBE — Google Identity Services + YouTube Data API v3
+     ================================================================ */
+  var ytTokenClient = null, ytTokenClientId = '', ytTokenHandler = null;
+
+  function ytRequestToken(interactive) {
+    return new Promise(function (resolve, reject) {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        reject(new Error('el acceso de Google aún no cargó; espera unos segundos e inténtalo otra vez'));
+        return;
+      }
+      if (!ytTokenClient || ytTokenClientId !== P.youtube.clientId) {
+        ytTokenClientId = P.youtube.clientId;
+        ytTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: P.youtube.clientId,
+          scope: YOUTUBE_SCOPE,
+          callback: function (resp) { if (ytTokenHandler) ytTokenHandler(resp, null); },
+          error_callback: function (err) { if (ytTokenHandler) ytTokenHandler(null, err); }
+        });
+      }
+      ytTokenHandler = function (resp, err) {
+        ytTokenHandler = null;
+        if (err || !resp || resp.error) {
+          reject(new Error('Google no autorizó la conexión'));
+          return;
+        }
+        P.youtube.token = resp.access_token;
+        P.youtube.tokenExpiresAt = Date.now() + (resp.expires_in || 3600) * 1000;
+        resolve();
+      };
+      ytTokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
+    });
+  }
+
+  function connectYoutube() {
+    if (!P.youtube.clientId) {
+      toast('La conexión con YouTube aún no está activada en esta página.', true);
+      return;
+    }
+    setBusy(els.btnConnectYoutube, true, 'Esperando a Google…');
+    ytRequestToken(true).then(function () {
+      return loadYoutubeMe();
+    }).then(function () {
+      setBusy(els.btnConnectYoutube, false);
+      afterConnect('youtube');
+    }).catch(function (err) {
+      setBusy(els.btnConnectYoutube, false);
+      P.youtube.token = null;
+      toast('No se pudo conectar: ' + err.message + '. Inténtalo de nuevo.', true);
+    });
+  }
+
+  function ytEnsureToken() {
+    var yt = P.youtube;
+    if (yt.token && Date.now() < yt.tokenExpiresAt - 30000) return Promise.resolve();
+    if (!yt.clientId) return Promise.reject(new Error('sin sesión'));
+    return ytRequestToken(false).catch(function () {
+      throw new Error('tu sesión de YouTube caducó; desconecta y vuelve a conectar');
+    });
+  }
+
+  function youtubeApi(path, options) {
+    options = options || {};
+    return ytEnsureToken().then(function () {
+      return fetch('https://www.googleapis.com/youtube/v3' + path, {
+        method: options.method || 'GET',
+        headers: { 'Authorization': 'Bearer ' + P.youtube.token, 'Content-Type': 'application/json' },
+        body: options.body ? JSON.stringify(options.body) : undefined
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (json) {
+        if (!r.ok) {
+          var msg = (json.error && json.error.message) || ('YouTube respondió ' + r.status);
+          var err = new Error(msg);
+          err.status = r.status;
+          throw err;
+        }
+        return json;
+      });
+    });
+  }
+
+  function loadYoutubeMe() {
+    return youtubeApi('/channels?part=snippet&mine=true').then(function (json) {
+      var ch = json.items && json.items[0];
+      P.youtube.me = {
+        name: ch ? decodeEntities(ch.snippet.title) : 'Tu cuenta de YouTube',
+        sub: 'Canal de YouTube conectado',
+        img: ch && ch.snippet.thumbnails && ch.snippet.thumbnails.default
+          ? ch.snippet.thumbnails.default.url : null
+      };
+    });
+  }
+
+  /* ================================================================
+     DEEZER — OAuth en ventana emergente (flujo cliente, sin secreto)
+     + API por JSONP (api.deezer.com no envía cabeceras CORS)
+     ================================================================ */
+  function connectDeezer() {
+    if (!P.deezer.clientId) {
+      toast('La conexión con Deezer aún no está activada en esta página.', true);
+      return;
+    }
+    var url = 'https://connect.deezer.com/oauth/auth.php' +
+      '?app_id=' + encodeURIComponent(P.deezer.clientId) +
+      '&redirect_uri=' + encodeURIComponent(REDIRECT_URI) +
+      '&perms=' + encodeURIComponent(DEEZER_PERMS) +
+      '&response_type=token';
+    openAuthPopup('deezer', url, els.btnConnectDeezer);
+  }
+
+  function finishDeezerConnect(accessToken, expires) {
+    P.deezer.token = accessToken;
+    var secs = Number(expires);
+    P.deezer.tokenExpiresAt = secs > 0 ? Date.now() + secs * 1000
+      : Date.now() + 365 * 24 * 3600 * 1000;
+    loadDeezerMe().then(function () {
+      setBusy(els.btnConnectDeezer, false);
+      afterConnect('deezer');
+    }).catch(function (err) {
+      setBusy(els.btnConnectDeezer, false);
+      P.deezer.token = null;
+      toast('No se pudo conectar: ' + err.message + '. Inténtalo de nuevo.', true);
+    });
+  }
+
+  var deezerCallbackSeq = 0;
+  function deezerApi(path, params, method) {
+    return new Promise(function (resolve, reject) {
+      var cbName = 'deezerCb' + (++deezerCallbackSeq) + '_' + Date.now();
+      var query = new URLSearchParams(params || {});
+      if (P.deezer.token) query.set('access_token', P.deezer.token);
+      if (method && method !== 'GET') query.set('request_method', method);
+      query.set('output', 'jsonp');
+      query.set('callback', cbName);
+      var script = document.createElement('script');
+      var timer = setTimeout(function () { cleanup(); reject(new Error('Deezer no respondió')); }, 20000);
+      function cleanup() {
+        clearTimeout(timer);
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+      }
+      window[cbName] = function (json) {
+        cleanup();
+        if (json && json.error) {
+          reject(new Error(json.error.message || 'Error de Deezer'));
+        } else {
+          resolve(json);
+        }
+      };
+      script.onerror = function () { cleanup(); reject(new Error('no se pudo contactar con Deezer')); };
+      script.src = 'https://api.deezer.com' + path + '?' + query.toString();
+      document.head.appendChild(script);
+    });
+  }
+
+  function loadDeezerMe() {
+    return deezerApi('/user/me').then(function (me) {
+      P.deezer.me = {
+        name: me.name || 'Tu cuenta de Deezer',
+        sub: 'Conectado' + (me.country ? ' · ' + me.country : ''),
+        img: me.picture_medium || me.picture_small || null,
+        country: me.country || null
+      };
+    });
+  }
+
+  /* ================================================================
+     TIDAL — OAuth 2.0 con PKCE en ventana emergente + API v2 (JSON:API)
+     ================================================================ */
+  function connectTidal() {
+    if (!P.tidal.clientId) {
+      toast('La conexión con TIDAL aún no está activada en esta página.', true);
+      return;
+    }
+    var verifier = randomString(64);
+    var authState = randomString(24);
+    sha256Base64Url(verifier).then(function (challenge) {
+      var url = 'https://login.tidal.com/authorize' +
+        '?response_type=code' +
+        '&client_id=' + encodeURIComponent(P.tidal.clientId) +
+        '&redirect_uri=' + encodeURIComponent(REDIRECT_URI) +
+        '&scope=' + encodeURIComponent(TIDAL_SCOPES) +
+        '&state=' + encodeURIComponent(authState) +
+        '&code_challenge_method=S256' +
+        '&code_challenge=' + encodeURIComponent(challenge);
+      if (openAuthPopup('tidal', url, els.btnConnectTidal) && pendingAuth) {
+        pendingAuth.verifier = verifier;
+        pendingAuth.state = authState;
+      }
+    }).catch(function () {
+      toast('No se pudo preparar la conexión. Prueba en un navegador actualizado.', true);
+    });
+  }
+
+  function tidalTokenRequest(body) {
+    return fetch('https://auth.tidal.com/v1/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (json) {
+        if (!r.ok) throw new Error(json.error_description || json.error || 'Error de TIDAL');
+        return json;
+      });
+    });
+  }
+
+  function saveTidalTokens(json) {
+    P.tidal.token = json.access_token;
+    if (json.refresh_token) P.tidal.refreshToken = json.refresh_token;
+    P.tidal.tokenExpiresAt = Date.now() + (json.expires_in || 3600) * 1000;
+  }
+
+  function exchangeTidalCode(code, verifier) {
+    var body = new URLSearchParams({
+      grant_type: 'authorization_code', code: code,
+      redirect_uri: REDIRECT_URI, client_id: P.tidal.clientId, code_verifier: verifier
+    });
+    tidalTokenRequest(body).then(function (json) {
+      saveTidalTokens(json);
+      return loadTidalMe();
+    }).then(function () {
+      setBusy(els.btnConnectTidal, false);
+      afterConnect('tidal');
+    }).catch(function (err) {
+      setBusy(els.btnConnectTidal, false);
+      P.tidal.token = null;
+      toast('No se pudo conectar: ' + err.message + '. Inténtalo de nuevo.', true);
+    });
+  }
+
+  function refreshTidalTokenIfNeeded() {
+    var td = P.tidal;
+    if (td.token && Date.now() < td.tokenExpiresAt - 30000) return Promise.resolve();
+    if (!td.refreshToken) return Promise.reject(new Error('tu sesión de TIDAL caducó; desconecta y vuelve a conectar'));
+    var body = new URLSearchParams({
+      grant_type: 'refresh_token', refresh_token: td.refreshToken,
+      client_id: td.clientId, scope: TIDAL_SCOPES
+    });
+    return tidalTokenRequest(body).then(saveTidalTokens);
+  }
+
+  function tidalCountry() {
+    return (P.tidal.me && P.tidal.me.country) || 'DO';
+  }
+
+  function tidalApi(path, options) {
+    options = options || {};
+    return refreshTidalTokenIfNeeded().then(function () {
+      var headers = {
+        'Authorization': 'Bearer ' + P.tidal.token,
+        'Accept': 'application/vnd.api+json',
+        'Content-Type': 'application/vnd.api+json'
+      };
+      if (options.method && options.method !== 'GET') {
+        headers['Idempotency-Key'] = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID() : randomString(32);
+      }
+      return fetch('https://openapi.tidal.com/v2' + path, {
+        method: options.method || 'GET',
+        headers: headers,
+        body: options.body ? JSON.stringify(options.body) : undefined
+      });
+    }).then(function (r) {
+      if (r.status === 204) return {};
+      return r.json().catch(function () { return {}; }).then(function (json) {
+        if (!r.ok) {
+          var first = json.errors && json.errors[0];
+          var err = new Error((first && (first.detail || first.title)) || ('TIDAL respondió ' + r.status));
+          err.status = r.status;
+          throw err;
+        }
+        return json;
+      });
+    });
+  }
+
+  /* Mapa de recursos incluidos (JSON:API) por tipo:id. */
+  function tidalIncludedMap(json) {
+    var map = {};
+    (json.included || []).forEach(function (item) { map[item.type + ':' + item.id] = item; });
+    return map;
+  }
+  function tidalRelationItems(json, resource, relation) {
+    var map = tidalIncludedMap(json);
+    var rel = resource && resource.relationships && resource.relationships[relation];
+    var refs = rel && rel.data ? (Array.isArray(rel.data) ? rel.data : [rel.data]) : [];
+    return refs.map(function (ref) { return map[ref.type + ':' + ref.id]; })
+      .filter(function (item) { return !!item; });
+  }
+  function tidalArtworkUrl(json, resource, relation) {
+    var artworks = tidalRelationItems(json, resource, relation);
+    if (!artworks.length) return null;
+    var files = (artworks[0].attributes && artworks[0].attributes.files) || [];
+    var best = null;
+    files.forEach(function (f) {
+      var w = f.meta && f.meta.width ? f.meta.width : 0;
+      if (!best || (w >= 160 && (best.meta.width < 160 || w < best.meta.width))) best = f;
+    });
+    return best ? best.href : null;
+  }
+  function tidalExternalLink(attributes, fallback) {
+    var links = (attributes && attributes.externalLinks) || [];
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].href) return links[i].href;
+    }
+    return fallback;
+  }
+
+  function loadTidalMe() {
+    return tidalApi('/users/me').then(function (json) {
+      var data = json.data || {};
+      var a = data.attributes || {};
+      var name = a.username || [a.firstName, a.lastName].filter(Boolean).join(' ') ||
+        'Tu cuenta de TIDAL';
+      P.tidal.me = {
+        id: data.id || null,
+        name: name,
+        sub: 'Conectado' + (a.country ? ' · ' + a.country : ''),
+        img: null,
+        country: a.country || null
+      };
+    });
+  }
+
+
+  function afterConnect(key) {
+    updateStatusDots();
+    if (state.platform === key) {
+      renderWho();
+      renderPlaylists();
+      loadMyPlaylists();
+    }
+    toast('¡Conectado a ' + PLATFORMS[key].name + '! Ya puedes elegir artistas.');
+  }
+
+  /* ---------- Artistas (todas las plataformas) ---------- */
+  function invalidatePreview() {
+    cur().preview = null;
+    els.preview.innerHTML = '';
+    els.created.innerHTML = '';
+  }
+
+  function renderChips() {
+    var artists = cur().artists;
+    els.chips.innerHTML = artists.map(function (a, i) {
+      return '<span class="chip">' + imgHtml(a.image) + esc(a.name) +
+        '<button type="button" data-remove="' + i + '" aria-label="Quitar a ' + esc(a.name) + '">×</button></span>';
+    }).join('');
+    els.noArtists.classList.toggle('hidden', artists.length > 0);
+    if (!state.nameEdited) {
+      els.name.value = artists.length
+        ? 'Mix: ' + artists.map(function (a) { return a.name; }).join(', ')
+        : '';
+    }
+  }
+
+  els.chips.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-remove]');
+    if (!btn) return;
+    cur().artists.splice(Number(btn.dataset.remove), 1);
+    invalidatePreview();
+    renderChips();
+  });
+
+  function addArtist(artist) {
+    if (cur().artists.some(function (a) { return a.id === artist.id; })) {
+      toast(artist.name + ' ya está en la lista.');
+      return;
+    }
+    cur().artists.push(artist);
+    invalidatePreview();
+    renderChips();
+  }
+
+  function searchArtists(query) {
+    if (state.platform === 'spotify') {
+      return spotifyApi('/search?type=artist&limit=8&q=' + encodeURIComponent(query))
+        .then(function (json) {
+          return ((json.artists && json.artists.items) || []).map(function (a) {
+            return {
+              id: a.id, name: a.name,
+              image: a.images && a.images.length ? a.images[a.images.length - 1].url : null,
+              meta: fmtCount(a.followers && a.followers.total, 'seguidores')
+            };
+          });
+        });
+    }
+    if (state.platform === 'deezer') {
+      return deezerApi('/search/artist', { q: query, limit: 8 }).then(function (json) {
+        return (json.data || []).map(function (a) {
+          return {
+            id: a.id, name: a.name,
+            image: a.picture_medium || a.picture_small || null,
+            meta: fmtCount(a.nb_fan, 'fans')
+          };
+        });
+      });
+    }
+    if (state.platform === 'tidal') {
+      return tidalApi('/searchResults/' + encodeURIComponent(query) +
+        '?countryCode=' + tidalCountry() +
+        '&include=artists,artists.profileArt&explicitFilter=INCLUDE')
+        .then(function (json) {
+          return tidalRelationItems(json, json.data, 'artists').slice(0, 8).map(function (a) {
+            var at = a.attributes || {};
+            return {
+              id: a.id, name: at.name || 'Artista',
+              image: tidalArtworkUrl(json, a, 'profileArt'),
+              meta: at.handle ? '@' + at.handle : 'Artista en TIDAL'
+            };
+          });
+        });
+    }
+    return youtubeApi('/search?part=snippet&type=channel&maxResults=8&q=' + encodeURIComponent(query))
+      .then(function (json) {
+        var items = (json.items || []).map(function (it) {
+          return {
+            id: it.id.channelId,
+            name: decodeEntities(it.snippet.title),
+            image: it.snippet.thumbnails && it.snippet.thumbnails.default
+              ? it.snippet.thumbnails.default.url : null,
+            meta: 'Canal de YouTube'
+          };
+        });
+        if (!items.length) return items;
+        /* Suscriptores de cada canal, para elegir el correcto. */
+        return youtubeApi('/channels?part=statistics&id=' +
+          items.map(function (a) { return a.id; }).join(','))
+          .then(function (stats) {
+            var byId = {};
+            (stats.items || []).forEach(function (c) { byId[c.id] = c.statistics; });
+            items.forEach(function (a) {
+              var s = byId[a.id];
+              if (s && !s.hiddenSubscriberCount) {
+                a.meta = fmtCount(Number(s.subscriberCount), 'suscriptores');
+              }
+            });
+            return items;
+          })
+          .catch(function () { return items; });
+      });
+  }
+
+  var searchTimer = null, searchSeq = 0;
+  els.search.addEventListener('input', function () {
+    var q = els.search.value.trim();
+    clearTimeout(searchTimer);
+    if (q.length < 2) { els.results.classList.add('hidden'); return; }
+    if (!cur().token) {
+      els.results.innerHTML = '<div class="empty">Conecta tu ' + curName() + ' en el paso 1 para buscar artistas.</div>';
+      els.results.classList.remove('hidden');
+      return;
+    }
+    var seq = ++searchSeq;
+    var platformAtSearch = state.platform;
+    els.results.innerHTML = '<div class="empty">Buscando artistas en ' + curName() + '…</div>';
+    els.results.classList.remove('hidden');
+    searchTimer = setTimeout(function () {
+      searchArtists(q).then(function (items) {
+        if (seq !== searchSeq || platformAtSearch !== state.platform) return;
+        if (!items.length) {
+          els.results.innerHTML = '<div class="empty">Sin resultados para «' + esc(q) + '».</div>';
+          els.results._items = [];
+        } else {
+          els.results.innerHTML = items.map(function (a, i) {
+            return '<button type="button" role="option" data-idx="' + i + '">' + imgHtml(a.image) +
+              '<span class="meta"><b>' + esc(a.name) + '</b><span>' + esc(a.meta) + '</span></span></button>';
+          }).join('');
+          els.results._items = items;
+        }
+        els.results.classList.remove('hidden');
+      }).catch(function (err) {
+        if (seq !== searchSeq) return;
+        els.results.innerHTML = '<div class="empty">No se pudo buscar: ' + esc(err.message) + '</div>';
+        els.results.classList.remove('hidden');
+      });
+    }, 300);
+  });
+
+  /* Enter carga la primera sugerencia. */
+  els.search.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') return;
+    if (els.results.classList.contains('hidden') || !els.results._items || !els.results._items.length) return;
+    ev.preventDefault();
+    addArtist(els.results._items[0]);
+    els.search.value = '';
+    els.results.classList.add('hidden');
+  });
+
+  els.results.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-idx]');
+    if (!btn || !els.results._items) return;
+    addArtist(els.results._items[Number(btn.dataset.idx)]);
+    els.search.value = '';
+    els.results.classList.add('hidden');
+    els.search.focus();
+  });
+
+  document.addEventListener('click', function (ev) {
+    if (!ev.target.closest('.searchbox')) els.results.classList.add('hidden');
+  });
+
+  $('quick-add').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-artist]');
+    if (!btn) return;
+    if (!requireConnection()) return;
+    var name = btn.dataset.artist;
+    btn.disabled = true;
+    searchArtists(name).then(function (items) {
+      btn.disabled = false;
+      if (!items.length) { toast('No encontré a ' + name + ' en ' + curName() + '.', true); return; }
+      addArtist(items[0]);
+    }).catch(function (err) {
+      btn.disabled = false;
+      toast('No se pudo buscar: ' + err.message, true);
+    });
+  });
+
+  /* ---------- Temas más relevantes ---------- */
+  function spotifyTopTracks(artist, count) {
+    var market = (P.spotify.me && P.spotify.me.country) || 'DO';
+    return spotifyApi('/artists/' + artist.id + '/top-tracks?market=' + market)
+      .then(function (json) { return (json.tracks || []).slice(0, count); })
+      .catch(function () {
+        return spotifyApi('/search?type=track&limit=10&q=' + encodeURIComponent('artist:"' + artist.name + '"'))
+          .then(function (json) {
+            return ((json.tracks && json.tracks.items) || [])
+              .filter(function (t) {
+                return (t.artists || []).some(function (x) { return x.id === artist.id; });
+              })
+              .sort(function (a, b) { return (b.popularity || 0) - (a.popularity || 0); })
+              .slice(0, count);
+          });
+      })
+      .then(function (tracks) {
+        return tracks.map(function (t) {
+          return {
+            key: t.uri, name: t.name,
+            artists: (t.artists || []).map(function (x) { return x.name; }).join(', '),
+            image: t.album && t.album.images && t.album.images.length
+              ? t.album.images[t.album.images.length - 1].url : null,
+            durationMs: t.duration_ms, explicit: !!t.explicit
+          };
+        });
+      });
+  }
+
+  function parseIsoDuration(iso) {
+    var m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || '');
+    if (!m) return 0;
+    return ((Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0)) * 1000;
+  }
+
+  function youtubeTopVideos(artist, count) {
+    function searchVideos(extra) {
+      return youtubeApi('/search?part=snippet&type=video&videoCategoryId=10&order=viewCount&maxResults=12' + extra)
+        .then(function (json) {
+          return (json.items || [])
+            .filter(function (it) { return it.snippet.liveBroadcastContent === 'none'; })
+            .map(function (it) {
+              return {
+                key: it.id.videoId,
+                name: decodeEntities(it.snippet.title),
+                artists: decodeEntities(it.snippet.channelTitle),
+                image: it.snippet.thumbnails && it.snippet.thumbnails.medium
+                  ? it.snippet.thumbnails.medium.url : null,
+                durationMs: 0, explicit: false
+              };
+            });
+        });
+    }
+    return searchVideos('&channelId=' + encodeURIComponent(artist.id))
+      .then(function (videos) {
+        if (videos.length >= count) return videos.slice(0, count);
+        /* Si el canal tiene pocos temas, se completa buscando por el nombre. */
+        return searchVideos('&q=' + encodeURIComponent(artist.name)).then(function (more) {
+          var seen = {};
+          var merged = [];
+          videos.concat(more).forEach(function (v) {
+            if (!seen[v.key]) { seen[v.key] = true; merged.push(v); }
+          });
+          return merged.slice(0, count);
+        }).catch(function () { return videos.slice(0, count); });
+      })
+      .then(function (videos) {
+        if (!videos.length) return videos;
+        return youtubeApi('/videos?part=contentDetails&id=' +
+          videos.map(function (v) { return v.key; }).join(','))
+          .then(function (json) {
+            var byId = {};
+            (json.items || []).forEach(function (v) { byId[v.id] = v.contentDetails.duration; });
+            videos.forEach(function (v) { v.durationMs = parseIsoDuration(byId[v.key]); });
+            return videos;
+          })
+          .catch(function () { return videos; });
+      });
+  }
+
+  function deezerTopTracks(artist, count) {
+    return deezerApi('/artist/' + artist.id + '/top', { limit: count }).then(function (json) {
+      return (json.data || []).slice(0, count).map(function (t) {
+        return {
+          key: t.id, name: t.title,
+          artists: t.artist ? t.artist.name : artist.name,
+          image: t.album ? (t.album.cover_medium || t.album.cover_small || null) : null,
+          durationMs: (t.duration || 0) * 1000, explicit: !!t.explicit_lyrics
+        };
+      });
+    });
+  }
+
+  function tidalTopTracks(artist, count) {
+    return tidalApi('/artists/' + encodeURIComponent(artist.id) +
+      '?countryCode=' + tidalCountry() +
+      '&include=tracks,tracks.artists,tracks.albums,tracks.albums.coverArt')
+      .then(function (json) {
+        return tidalRelationItems(json, json.data, 'tracks').slice(0, count).map(function (t) {
+          var at = t.attributes || {};
+          var names = tidalRelationItems(json, t, 'artists').map(function (x) {
+            return x.attributes && x.attributes.name;
+          }).filter(Boolean);
+          var albums = tidalRelationItems(json, t, 'albums');
+          return {
+            key: t.id,
+            name: at.title + (at.version ? ' (' + at.version + ')' : ''),
+            artists: names.length ? names.join(', ') : artist.name,
+            image: albums.length ? tidalArtworkUrl(json, albums[0], 'coverArt') : null,
+            durationMs: parseIsoDuration(at.duration),
+            explicit: !!at.explicit
+          };
+        });
+      });
+  }
+
+  function fetchPreview() {
+    var p = cur();
+    var platform = state.platform;
+    var count = Number(els.perArtist.value);
+    var loaders = { spotify: spotifyTopTracks, youtube: youtubeTopVideos,
+      deezer: deezerTopTracks, tidal: tidalTopTracks };
+    return Promise.all(p.artists.map(function (a) {
+      var load = loaders[platform](a, count);
+      return load.then(function (tracks) { return { artist: a, tracks: tracks }; });
+    })).then(function (groups) {
+      p.preview = groups;
+      return groups;
+    });
+  }
+
+  function renderPreview() {
+    var preview = cur().preview;
+    if (!preview) { els.preview.innerHTML = ''; return; }
+    var total = preview.reduce(function (n, g) { return n + g.tracks.length; }, 0);
+    var html = '<p class="hint" style="margin-top:16px"><b>' + total + ' temas</b> en total. Quita con la × los que no quieras.</p>';
+    var delay = 0;
+    preview.forEach(function (g, gi) {
+      html += '<div class="preview-group"><h3>' + imgHtml(g.artist.image) +
+        '<span>' + esc(g.artist.name) + '</span></h3>';
+      if (!g.tracks.length) html += '<p class="empty-state">Sin temas disponibles para este artista.</p>';
+      g.tracks.forEach(function (t, ti) {
+        html += '<div class="track" style="animation-delay:' + (delay++ * 40) + 'ms">' + imgHtml(t.image) +
+          '<div class="meta"><b>' + esc(t.name) +
+          (t.explicit ? '<span class="explicit">E</span>' : '') + '</b><span>' + esc(t.artists) + '</span></div>' +
+          (t.durationMs ? '<time>' + fmtDuration(t.durationMs) + '</time>' : '') +
+          '<button type="button" class="rm" data-g="' + gi + '" data-t="' + ti +
+          '" aria-label="Quitar ' + esc(t.name) + '">×</button></div>';
+      });
+      html += '</div>';
+    });
+    els.preview.innerHTML = html;
+  }
+
+  els.preview.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.rm');
+    if (!btn || !cur().preview) return;
+    cur().preview[Number(btn.dataset.g)].tracks.splice(Number(btn.dataset.t), 1);
+    renderPreview();
+  });
+
+  function validateArtists() {
+    if (cur().artists.length) return true;
+    toast('Añade al menos un artista en el paso 2.', true);
+    els.search.focus();
+    return false;
+  }
+
+  els.btnPreview.addEventListener('click', function () {
+    if (!requireConnection() || !validateArtists()) return;
+    setBusy(els.btnPreview, true, 'Buscando temas…');
+    fetchPreview().then(function () {
+      setBusy(els.btnPreview, false);
+      renderPreview();
+    }).catch(function (err) {
+      setBusy(els.btnPreview, false);
+      toast('No se pudieron cargar los temas: ' + err.message, true);
+    });
+  });
+
+  /* Copiar un enlace (de la playlist creada o de Mis playlists). */
+  function copyPlaylistAddress(playlistAddress, btn, doneLabel) {
+    var original = btn ? btn.textContent : '';
+    function done() {
+      if (btn) {
+        btn.textContent = doneLabel || '¡Copiado!';
+        setTimeout(function () { btn.textContent = original; }, 2500);
+      }
+      toast('Dirección de la playlist copiada. Ya puedes pegarla donde quieras.');
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = playlistAddress;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); }
+      catch (e) { toast('No se pudo copiar. Toca el enlace y cópialo manualmente.', true); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(playlistAddress).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-copy-playlist]');
+    if (!btn) return;
+    copyPlaylistAddress(btn.getAttribute('data-copy-playlist'), btn);
+  });
+
+  /* ---------- Crear la playlist ---------- */
+  function createSpotifyPlaylist(name, keys) {
+    function addItems(playlistId, uris) {
+      var chunks = [];
+      for (var i = 0; i < uris.length; i += 100) chunks.push(uris.slice(i, i + 100));
+      return chunks.reduce(function (chain, chunk) {
+        return chain.then(function () {
+          return spotifyApi('/playlists/' + playlistId + '/items', { method: 'POST', body: { uris: chunk } })
+            .catch(function (err) {
+              if (err.status === 404) {
+                return spotifyApi('/playlists/' + playlistId + '/tracks', { method: 'POST', body: { uris: chunk } });
+              }
+              throw err;
+            });
+        });
+      }, Promise.resolve());
+    }
+    return spotifyApi('/me/playlists', {
+      method: 'POST',
+      body: {
+        name: name, public: state.isPublic,
+        description: 'Creada con Pegar Media. Temas más relevantes de ' +
+          P.spotify.artists.map(function (a) { return a.name; }).join(', ') + '.'
+      }
+    }).then(function (playlist) {
+      return addItems(playlist.id, keys).then(function () {
+        return (playlist.external_urls && playlist.external_urls.spotify) ||
+          ('https://open.spotify.com/playlist/' + playlist.id);
+      });
+    });
+  }
+
+  function createYoutubePlaylist(name, keys) {
+    return youtubeApi('/playlists?part=snippet,status', {
+      method: 'POST',
+      body: {
+        snippet: {
+          title: name,
+          description: 'Creada con Pegar Media. Temas más relevantes de ' +
+            P.youtube.artists.map(function (a) { return a.name; }).join(', ') + '.'
+        },
+        status: { privacyStatus: state.isPublic ? 'public' : 'private' }
+      }
+    }).then(function (playlist) {
+      return keys.reduce(function (chain, videoId) {
+        return chain.then(function () {
+          return youtubeApi('/playlistItems?part=snippet', {
+            method: 'POST',
+            body: {
+              snippet: {
+                playlistId: playlist.id,
+                resourceId: { kind: 'youtube#video', videoId: videoId }
+              }
+            }
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        return 'https://www.youtube.com/playlist?list=' + playlist.id;
+      });
+    });
+  }
+
+  function createDeezerPlaylist(name, keys) {
+    return deezerApi('/user/me/playlists', {
+      title: name,
+      description: 'Creada con Pegar Media. Temas más relevantes de ' +
+        P.deezer.artists.map(function (a) { return a.name; }).join(', ') + '.',
+      public: state.isPublic ? 'true' : 'false'
+    }, 'POST').then(function (playlist) {
+      if (!playlist || !playlist.id) throw new Error('Deezer no devolvió la playlist creada');
+      return deezerApi('/playlist/' + playlist.id + '/tracks',
+        { songs: keys.join(',') }, 'POST').then(function () {
+          return 'https://www.deezer.com/playlist/' + playlist.id;
+        });
+    });
+  }
+
+  function createTidalPlaylist(name, keys) {
+    return tidalApi('/playlists?countryCode=' + tidalCountry(), {
+      method: 'POST',
+      body: { data: { type: 'playlists', attributes: {
+        name: name,
+        description: 'Creada con Pegar Media. Temas más relevantes de ' +
+          P.tidal.artists.map(function (a) { return a.name; }).join(', ') + '.',
+        accessType: state.isPublic ? 'PUBLIC' : 'PRIVATE'
+      } } }
+    }).then(function (json) {
+      var playlist = json.data || {};
+      if (!playlist.id) throw new Error('TIDAL no devolvió la playlist creada');
+      var chunks = [];
+      for (var i = 0; i < keys.length; i += 50) chunks.push(keys.slice(i, i + 50));
+      return chunks.reduce(function (chain, chunk) {
+        return chain.then(function () {
+          return tidalApi('/playlists/' + encodeURIComponent(playlist.id) +
+            '/relationships/items?countryCode=' + tidalCountry(), {
+            method: 'POST',
+            body: { data: chunk.map(function (id) { return { type: 'tracks', id: String(id) }; }) }
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        return tidalExternalLink(playlist.attributes,
+          'https://tidal.com/playlist/' + playlist.id);
+      });
+    });
+  }
+
+  els.btnCreate.addEventListener('click', function () {
+    if (!requireConnection() || !validateArtists()) return;
+    var platform = state.platform;
+    var name = els.name.value.trim() ||
+      ('Mix: ' + cur().artists.map(function (a) { return a.name; }).join(', '));
+    setBusy(els.btnCreate, true, 'Creando tu playlist…');
+    els.created.innerHTML = '';
+    var groupsPromise = cur().preview ? Promise.resolve(cur().preview) : fetchPreview();
+    groupsPromise.then(function (groups) {
+      renderPreview();
+      var keys = [];
+      groups.forEach(function (g) {
+        g.tracks.forEach(function (t) { if (keys.indexOf(t.key) === -1) keys.push(t.key); });
+      });
+      if (!keys.length) throw new Error('no hay temas para añadir');
+      var creators = { spotify: createSpotifyPlaylist, youtube: createYoutubePlaylist,
+        deezer: createDeezerPlaylist, tidal: createTidalPlaylist };
+      var create = creators[platform];
+      return create(name, keys).then(function (url) { return { url: url, count: keys.length }; });
+    }).then(function (result) {
+      setBusy(els.btnCreate, false);
+      els.created.innerHTML =
+        '<div class="success"><b>¡Playlist creada!</b>' +
+        '<p>«' + esc(name) + '» quedó en tu ' + PLATFORMS[platform].name +
+        ' con ' + result.count + ' temas. Aquí tienes su enlace:</p>' +
+        '<label class="link-label" for="created-playlist-link">Enlace de tu playlist</label>' +
+        '<div class="playlist-link">' +
+        '<input type="text" id="created-playlist-link" readonly value="' + esc(result.url) +
+        '" aria-label="Enlace de la playlist creada" />' +
+        '<button type="button" class="btn" data-copy-playlist="' + esc(result.url) + '">Copiar</button>' +
+        '</div>' +
+        (state.isPublic ? '' :
+          '<p class="link-note">La creaste como privada: el enlace solo te servirá a ti ' +
+          'hasta que la hagas pública en ' + PLATFORMS[platform].name + '.</p>') +
+        '<a class="btn primary" href="' + esc(result.url) + '" target="_blank" rel="noopener">' +
+        '<svg aria-hidden="true"><use href="' + PLATFORMS[platform].logo + '"/></svg>' +
+        ' Abrir en ' + PLATFORMS[platform].name + '</a></div>';
+      var linkInput = $('created-playlist-link');
+      if (linkInput) {
+        linkInput.addEventListener('focus', function () { linkInput.select(); });
+        linkInput.addEventListener('click', function () { linkInput.select(); });
+      }
+      toast('Playlist creada con ' + result.count + ' temas.');
+      P[platform].playlists = null;
+      if (state.platform === platform) loadMyPlaylists();
+    }).catch(function (err) {
+      setBusy(els.btnCreate, false);
+      toast('No se pudo crear la playlist: ' + err.message, true);
+    });
+  });
+
+  /* ---------- Mis playlists ---------- */
+  function renderPlaylists() {
+    var p = cur();
+    if (!p.token) {
+      els.myPlaylists.innerHTML = '<p class="empty-state">Conecta tu ' + curName() +
+        ' para ver tus playlists aquí.</p>';
+      return;
+    }
+    if (!p.playlists) {
+      els.myPlaylists.innerHTML = '<p class="empty-state">Cargando tus playlists…</p>';
+      return;
+    }
+    if (!p.playlists.length) {
+      els.myPlaylists.innerHTML = '<p class="empty-state">Todavía no tienes playlists. Crea la primera con los pasos de al lado.</p>';
+      return;
+    }
+    els.myPlaylists.innerHTML = p.playlists.map(function (pl) {
+      return '<div class="pl">' + imgHtml(pl.image) +
+        '<div class="meta"><b>' + esc(pl.name) + '</b><span>' + esc(pl.meta) + '</span></div>' +
+        '<span class="pl-actions">' +
+        '<button type="button" class="btn small ghost" data-copy-playlist="' + esc(pl.url) +
+        '" aria-label="Copiar la dirección de la playlist ' + esc(pl.name) + '">Copiar</button>' +
+        '<a href="' + esc(pl.url) + '" target="_blank" rel="noopener">Abrir</a></span></div>';
+    }).join('');
+  }
+
+  function loadMyPlaylists() {
+    var platform = state.platform;
+    var p = P[platform];
+    if (!p.token) return;
+    renderPlaylists();
+    var load;
+    if (platform === 'spotify') {
+      load = spotifyApi('/me/playlists?limit=50').then(function (json) {
+        return (json.items || []).map(function (pl) {
+          var total = pl.items && pl.items.total != null ? pl.items.total
+            : (pl.tracks && pl.tracks.total != null ? pl.tracks.total : null);
+          return {
+            name: pl.name,
+            image: pl.images && pl.images.length ? pl.images[pl.images.length - 1].url : null,
+            meta: (total != null ? total + ' temas · ' : '') + (pl.public ? 'Pública' : 'Privada'),
+            url: (pl.external_urls && pl.external_urls.spotify) ||
+              ('https://open.spotify.com/playlist/' + pl.id)
+          };
+        });
+      });
+    } else if (platform === 'youtube') {
+      load = youtubeApi('/playlists?part=snippet,contentDetails,status&mine=true&maxResults=50')
+        .then(function (json) {
+          return (json.items || []).map(function (pl) {
+            var total = pl.contentDetails ? pl.contentDetails.itemCount : null;
+            var privacy = pl.status ? pl.status.privacyStatus : '';
+            return {
+              name: decodeEntities(pl.snippet.title),
+              image: pl.snippet.thumbnails && pl.snippet.thumbnails.medium
+                ? pl.snippet.thumbnails.medium.url : null,
+              meta: (total != null ? total + ' videos · ' : '') +
+                (privacy === 'public' ? 'Pública' : privacy === 'unlisted' ? 'No listada' : 'Privada'),
+              url: 'https://www.youtube.com/playlist?list=' + pl.id
+            };
+          });
+        });
+    } else if (platform === 'deezer') {
+      load = deezerApi('/user/me/playlists', { limit: 50 }).then(function (json) {
+        return (json.data || []).map(function (pl) {
+          return {
+            name: pl.title,
+            image: pl.picture_medium || pl.picture_small || null,
+            meta: (pl.nb_tracks != null ? pl.nb_tracks + ' temas · ' : '') +
+              (pl.public ? 'Pública' : 'Privada'),
+            url: pl.link || ('https://www.deezer.com/playlist/' + pl.id)
+          };
+        });
+      });
+    } else {
+      var ownerId = P.tidal.me && P.tidal.me.id;
+      load = tidalApi('/playlists?countryCode=' + tidalCountry() +
+        (ownerId ? '&filter%5Bowners.id%5D=' + encodeURIComponent(ownerId) : '') +
+        '&include=coverArt&sort=-lastModifiedAt').then(function (json) {
+        return (json.data || []).map(function (pl) {
+          var at = pl.attributes || {};
+          return {
+            name: at.name || 'Playlist',
+            image: tidalArtworkUrl(json, pl, 'coverArt'),
+            meta: (at.numberOfItems != null ? at.numberOfItems + ' temas · ' : '') +
+              (at.accessType === 'PRIVATE' ? 'Privada' : 'Pública'),
+            url: tidalExternalLink(at, 'https://tidal.com/playlist/' + pl.id)
+          };
+        });
+      });
+    }
+    load.then(function (items) {
+      p.playlists = items;
+      if (state.platform === platform) renderPlaylists();
+    }).catch(function (err) {
+      if (state.platform === platform) {
+        els.myPlaylists.innerHTML = '<p class="empty-state">No se pudieron cargar: ' + esc(err.message) + '</p>';
+      }
+    });
+  }
+  els.btnRefresh.addEventListener('click', function () {
+    cur().playlists = null;
+    loadMyPlaylists();
+  });
+
+  /* ---------- Controles varios ---------- */
+  els.btnConnectSpotify.addEventListener('click', connectSpotify);
+  els.btnConnectYoutube.addEventListener('click', connectYoutube);
+  els.btnConnectDeezer.addEventListener('click', connectDeezer);
+  els.btnConnectTidal.addEventListener('click', connectTidal);
+
+  els.perArtist.addEventListener('input', function () {
+    els.perArtistVal.textContent = els.perArtist.value;
+    PLATFORM_KEYS.forEach(function (key) { P[key].preview = null; });
+    els.preview.innerHTML = '';
+    els.created.innerHTML = '';
+  });
+  els.name.addEventListener('input', function () { state.nameEdited = true; });
+
+  function setVisibility(isPublic) {
+    state.isPublic = isPublic;
+    $('vis-public').setAttribute('aria-pressed', String(isPublic));
+    $('vis-private').setAttribute('aria-pressed', String(!isPublic));
+  }
+  $('vis-public').addEventListener('click', function () { setVisibility(true); });
+  $('vis-private').addEventListener('click', function () { setVisibility(false); });
+
+  /* ---------- Donaciones (PayPal o USDT) ---------- */
+  var donateDialog = $('donate-dialog');
+  $('btn-donate').addEventListener('click', function () {
+    if (typeof donateDialog.showModal === 'function') donateDialog.showModal();
+    else donateDialog.setAttribute('open', '');
+  });
+  $('donate-close').addEventListener('click', function () { donateDialog.close(); });
+  donateDialog.addEventListener('click', function (ev) {
+    if (ev.target === donateDialog) donateDialog.close();
+  });
+  var usdtNetworks = {
+    bep20: {
+      label: 'BEP20',
+      note: 'Elige la red y envía USDT solo por esa red. Red BEP20 (BNB Smart Chain):',
+      address: '0x5dc8f1b84afefa715425bf77119d065dd7eb765f'
+    },
+    trc20: {
+      label: 'TRC20',
+      note: 'Elige la red y envía USDT solo por esa red. Red TRC20 (Tron):',
+      address: 'TP1UsGEgodyLcDW6KAk5mRh1msLi8nFFQb'
+    }
+  };
+  var usdtNetwork = 'bep20';
+  var usdtCopyTimer = null;
+  document.querySelectorAll('[data-usdt-network]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      usdtNetwork = btn.dataset.usdtNetwork;
+      document.querySelectorAll('[data-usdt-network]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      $('usdt-note').textContent = usdtNetworks[usdtNetwork].note;
+      $('usdt-address').textContent = usdtNetworks[usdtNetwork].address;
+      clearTimeout(usdtCopyTimer);
+      $('btn-copy-usdt').textContent = 'Copiar dirección ' + usdtNetworks[usdtNetwork].label;
+    });
+  });
+  $('btn-copy-usdt').addEventListener('click', function () {
+    var network = usdtNetworks[usdtNetwork];
+    var address = network.address;
+    var btn = $('btn-copy-usdt');
+    function done() {
+      btn.textContent = '¡Dirección ' + network.label + ' copiada!';
+      toast('Dirección USDT (' + network.label + ') copiada.');
+      clearTimeout(usdtCopyTimer);
+      usdtCopyTimer = setTimeout(function () {
+        btn.textContent = 'Copiar dirección ' + usdtNetworks[usdtNetwork].label;
+      }, 2500);
+    }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = address;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); }
+      catch (e) { toast('No se pudo copiar. Mantén presionada la dirección para copiarla.', true); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(address).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  });
+
+  renderWho();
+  renderChips();
+  renderPlaylists();
+  updateStatusDots();
+})();
+</script>
+</body>
+</html>
